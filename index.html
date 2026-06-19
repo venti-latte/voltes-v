@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CAMP BIG FALCON: MISSION CONTROL</title>
+  
+  <!-- ==========================================
+       FONTS
+       ========================================== -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <!-- ==========================================
+       STYLESHEET
+       ========================================== -->
+  <style>
+    /* --- 1. GLOBAL VARIABLES & BASE STYLES --- */
+    :root {
+      --bg-dark: #02050a;
+      --panel-bg: rgba(6, 15, 30, 0.95);
+      --v-red: #ff003c;
+      --v-red-glow: rgba(255, 0, 60, 0.8);
+      --v-yellow: #ffcc00;
+      --v-blue: #0055ff;
+      --v-cyan: #00e5ff;
+      --v-silver: #d1d5db;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; cursor: crosshair; }
+
+    body, html {
+      width: 100%; height: 100%;
+      background-color: var(--bg-dark);
+      font-family: 'Share Tech Mono', monospace;
+      color: #ffffff; overflow: hidden; perspective: 1000px;
+    }
+
+    /* --- 2. ADVANCED VFX OVERLAYS --- */
+    
+    /* Simulate Monitor Curvature */
+    .crt-curve {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      box-shadow: inset 0 0 100px rgba(0,0,0,0.9), inset 0 0 30px rgba(0, 229, 255, 0.1);
+      border-radius: 20px; z-index: 1000; pointer-events: none;
+    }
+
+    /* Holographic Scanlines */
+    .crt-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%);
+      background-size: 100% 4px; z-index: 998; pointer-events: none;
+      animation: scanlines 8s linear infinite; mix-blend-mode: overlay;
+    }
+
+    /* Chromatic Aberration & Screen Flicker */
+    .flicker-layer {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      z-index: 997; pointer-events: none;
+      animation: crtFlicker 0.15s infinite;
+      background: rgba(0, 85, 255, 0.02);
+    }
+
+    /* Animated TV Static */
+    .static-noise {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+      opacity: 0.04; z-index: 996; pointer-events: none;
+    }
+
+    .vignette {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle, transparent 40%, rgba(0,0,0,0.95) 150%);
+      z-index: 999; pointer-events: none;
+    }
+
+    /* Mecha Master Volume */
+    .volume-panel {
+      position: fixed; bottom: 20px; left: 20px; z-index: 1001;
+      display: flex; align-items: center; gap: 15px;
+      background: rgba(2, 5, 10, 0.8); border: 1px solid var(--v-blue);
+      padding: 10px 25px; backdrop-filter: blur(5px);
+      clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+      font-family: 'Orbitron', sans-serif; font-size: 0.8rem; font-weight: 700; color: var(--v-cyan);
+      box-shadow: 0 0 20px rgba(0, 85, 255, 0.5), inset 0 0 10px rgba(0, 85, 255, 0.3);
+      transition: all 0.2s;
+    }
+    .volume-panel:hover { border-color: var(--v-cyan); box-shadow: 0 0 30px rgba(0, 229, 255, 0.6); }
+    
+    .volume-panel input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      width: 120px; height: 6px; background: rgba(0, 229, 255, 0.2);
+      outline: none; border: 1px solid var(--v-cyan);
+    }
+    .volume-panel input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 14px; height: 22px; background: var(--v-yellow);
+      clip-path: polygon(0 0, 100% 20%, 100% 80%, 0 100%);
+      box-shadow: 0 0 15px var(--v-yellow); transition: 0.1s; cursor: ew-resize;
+    }
+    .volume-panel input[type="range"]::-webkit-slider-thumb:hover { background: #fff; transform: scale(1.2); }
+
+    .shake { animation: screenShake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+    .rgb-split-text { text-shadow: -2px 0 0 rgba(255,0,60,0.8), 2px 0 0 rgba(0,229,255,0.8); }
+
+    /* Phase Layout System */
+    .phase {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.4s;
+      z-index: 1;
+    }
+    .phase.active { opacity: 1; visibility: visible; z-index: 10; }
+
+    /* --- 3. PHASE 0: BOOT SEQUENCE --- */
+    #phase0 { background: radial-gradient(circle at center, #050b14 0%, #000 100%); cursor: pointer; }
+    .boot-text {
+      font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 2.2rem;
+      color: var(--v-cyan); letter-spacing: 5px; text-align: center;
+      text-shadow: 0 0 25px rgba(0, 229, 255, 0.8); animation: pulse 1.5s infinite;
+    }
+    .boot-subtext { margin-top: 20px; font-size: 1.1rem; color: var(--v-silver); opacity: 0.7; }
+
+    /* --- 4. PHASE 1: COMMAND CENTER (RED ALERT) --- */
+    #phase1 {
+      background-color: var(--bg-dark);
+      background-image: 
+        linear-gradient(rgba(255, 0, 60, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 0, 60, 0.08) 1px, transparent 1px);
+      background-size: 40px 40px; animation: redAlertStrobe 1s infinite;
+    }
+
+    .warning-banner {
+      background-color: rgba(255, 0, 60, 0.15); color: var(--v-red);
+      font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 3.5rem;
+      padding: 15px 60px; letter-spacing: 8px; text-transform: uppercase; margin-bottom: 40px;
+      border: 2px solid var(--v-red); border-left: 20px solid var(--v-red); border-right: 20px solid var(--v-red);
+      box-shadow: inset 0 0 30px rgba(255,0,60,0.4), 0 0 50px rgba(255,0,60,0.5);
+      animation: glitchText 0.2s infinite alternate-reverse;
+    }
+
+    .radar-wrapper { position: relative; margin-bottom: 60px; }
+    
+    .radar-container {
+      width: 380px; height: 380px; border: 4px solid var(--v-cyan); border-radius: 50%;
+      display: flex; justify-content: center; align-items: center;
+      background: radial-gradient(circle, rgba(0, 229, 255, 0.15) 0%, rgba(0, 0, 0, 0.95) 100%);
+      box-shadow: 0 0 60px rgba(0, 229, 255, 0.4), inset 0 0 40px rgba(0, 229, 255, 0.4);
+      position: relative; overflow: hidden;
+    }
+    .radar-container::before { content: ''; position: absolute; width: 66%; height: 66%; border: 2px dashed rgba(0, 229, 255, 0.5); border-radius: 50%; }
+    .radar-container::after { content: ''; position: absolute; width: 33%; height: 33%; border: 1px solid rgba(0, 229, 255, 0.6); border-radius: 50%; }
+    
+    .radar-sweep {
+      position: absolute; width: 100%; height: 100%;
+      background: conic-gradient(from 0deg, transparent 60%, rgba(0, 229, 255, 0.7) 100%);
+      border-radius: 50%; animation: sweep 1.5s linear infinite;
+    }
+    
+    .crosshair-h { position: absolute; width: 120%; height: 2px; background: rgba(0,229,255,0.6); top: 50%; left: -10%; box-shadow: 0 0 10px var(--v-cyan); }
+    .crosshair-v { position: absolute; width: 2px; height: 120%; background: rgba(0,229,255,0.6); top: -10%; left: 50%; box-shadow: 0 0 10px var(--v-cyan); }
+
+    .blip {
+      position: absolute; top: 28%; right: 32%; width: 16px; height: 16px;
+      background-color: var(--v-red); border-radius: 50%;
+      box-shadow: 0 0 25px var(--v-red), 0 0 50px var(--v-red);
+      animation: blipFade 1.5s infinite linear;
+    }
+
+    .launch-btn {
+      background: linear-gradient(135deg, #a30028 0%, var(--v-red) 50%, #a30028 100%);
+      color: white; font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 2.2rem;
+      padding: 25px 80px; border: 3px solid var(--v-silver);
+      clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 20px, 100% calc(100% - 20px), calc(100% - 20px) 100%, 20px 100%, 0 calc(100% - 20px), 0 20px);
+      box-shadow: 0 20px 50px rgba(255, 0, 60, 0.8);
+      transition: all 0.1s ease; letter-spacing: 5px; text-transform: uppercase; position: relative; outline: none;
+    }
+    .launch-btn::before {
+      content: ''; position: absolute; top: 5px; left: 5px; right: 5px; bottom: 5px;
+      border: 2px dashed rgba(255,255,255,0.5); pointer-events: none;
+      clip-path: polygon(15px 0, calc(100% - 15px) 0, 100% 15px, 100% calc(100% - 15px), calc(100% - 15px) 100%, 15px 100%, 0 calc(100% - 15px), 0 15px);
+    }
+    .launch-btn:hover { transform: scale(1.08); filter: brightness(1.4); text-shadow: 0 0 15px #fff; cursor: pointer; }
+    .launch-btn:active { transform: scale(0.95); background: var(--v-yellow); color: var(--v-red); border-color: var(--v-red); }
+
+    /* --- 5. PHASE 2: LAUNCH SEQUENCE (VFX HEAVY) --- */
+    #phase2 { background-color: #000; position: relative; }
+    
+    /* Post-processing shader effects on the video */
+    #launchVideo {
+      width: 100%; height: 100%; object-fit: cover;
+      filter: contrast(1.2) saturate(1.3) sepia(0.2) hue-rotate(-5deg);
+    }
+    
+    /* Overlay grid simulating targeting optics */
+    .video-optics {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;
+      background: 
+        linear-gradient(rgba(0, 229, 255, 0.1) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.1) 1px, transparent 1px);
+      background-size: 100px 100px; z-index: 2; mix-blend-mode: screen;
+    }
+    
+    .skip-btn {
+      position: absolute; bottom: 40px; right: 40px; z-index: 5;
+      background: rgba(0, 0, 0, 0.8); border: 2px solid var(--v-cyan); color: var(--v-cyan);
+      padding: 12px 24px; font-family: 'Orbitron', sans-serif; font-weight: bold; text-transform: uppercase;
+      letter-spacing: 3px; transition: 0.2s; box-shadow: 0 0 15px rgba(0,229,255,0.3);
+      clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+    }
+    .skip-btn:hover { background: var(--v-cyan); color: #000; box-shadow: 0 0 30px var(--v-cyan); transform: scale(1.1); cursor: pointer; }
+
+    /* --- 6. PHASE 3: MAIN LETTER SCREEN --- */
+    #phase3 { background: radial-gradient(circle at center, #0a132e 0%, #010308 100%); padding: 20px; }
+
+    .mecha-dashboard {
+      width: 100%; max-width: 950px; background: rgba(2, 6, 15, 0.95); 
+      border-top: 8px solid var(--v-blue); border-bottom: 8px solid var(--v-blue);
+      border-left: 3px solid #1a365d; border-right: 3px solid #1a365d;
+      clip-path: polygon(0 40px, 40px 0, calc(100% - 40px) 0, 100% 40px, 100% calc(100% - 40px), calc(100% - 40px) 100%, 40px 100%, 0 calc(100% - 40px));
+      padding: 8px; box-shadow: 0 0 80px rgba(0, 85, 255, 0.3); position: relative;
+    }
+
+    .dashboard-inner {
+      background: linear-gradient(180deg, #040a14 0%, #010205 100%); height: 100%; padding: 50px 60px;
+      clip-path: polygon(0 35px, 35px 0, calc(100% - 35px) 0, 100% 35px, 100% calc(100% - 35px), calc(100% - 35px) 100%, 35px 100%, 0 calc(100% - 35px));
+      position: relative; box-shadow: inset 0 0 50px rgba(0,0,0,0.8);
+    }
+
+    .watermark-v {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      font-size: 35rem; font-family: 'Orbitron', sans-serif; font-weight: 900;
+      color: rgba(255, 204, 0, 0.03); pointer-events: none; z-index: 0;
+      text-shadow: 0 0 50px rgba(255, 204, 0, 0.1);
+    }
+
+    .transmission-header {
+      border-bottom: 2px solid rgba(0, 229, 255, 0.4); padding-bottom: 15px; margin-bottom: 40px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      color: var(--v-cyan); font-size: 1.2rem; letter-spacing: 3px; position: relative; z-index: 2;
+      text-shadow: 0 0 10px rgba(0,229,255,0.5);
+    }
+
+    .status-badge {
+      background: var(--v-yellow); color: #000; padding: 6px 20px; font-weight: 900; 
+      font-family: 'Orbitron'; letter-spacing: 2px; text-shadow: none;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      box-shadow: 0 0 20px rgba(255, 204, 0, 0.6); animation: pulse 2s infinite;
+    }
+
+    .letter-container {
+      font-size: 1.5rem; line-height: 1.9; color: #e1e6eb; min-height: 350px; 
+      white-space: pre-line; position: relative; z-index: 2;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+    }
+
+    .letter-cursor {
+      display: inline-block; width: 16px; height: 28px; background-color: var(--v-yellow); 
+      box-shadow: 0 0 15px var(--v-yellow); animation: blink 0.8s infinite steps(2); 
+      vertical-align: middle; margin-left: 8px;
+    }
+
+    /* --- 7. ANIMATIONS --- */
+    @keyframes blink { 50% { opacity: 0; } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    @keyframes sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    
+    @keyframes redAlertStrobe { 
+      0%, 100% { box-shadow: inset 0 0 0px rgba(255, 0, 60, 0); background-color: var(--bg-dark); } 
+      50% { box-shadow: inset 0 0 200px rgba(255, 0, 60, 0.25); background-color: #1a0006; } 
+    }
+    
+    @keyframes scanlines { 0% { background-position: 0 0; } 100% { background-position: 0 100vh; } }
+    @keyframes blipFade { 0% { opacity: 0; transform: scale(0.5); } 10% { opacity: 1; transform: scale(1.3); } 20% { opacity: 0; transform: scale(1); } 100% { opacity: 0; } }
+    
+    @keyframes glitchText {
+      0% { transform: translate(0); text-shadow: -3px 0 0 rgba(255,0,60,0.8), 3px 0 0 rgba(0,229,255,0.8); }
+      20% { transform: translate(-3px, 2px); }
+      40% { transform: translate(-2px, -2px); text-shadow: 3px 0 0 rgba(255,0,60,0.8), -3px 0 0 rgba(0,229,255,0.8); }
+      60% { transform: translate(3px, 2px); }
+      80% { transform: translate(2px, -2px); }
+      100% { transform: translate(0); }
+    }
+
+    @keyframes crtFlicker {
+      0% { opacity: 0.9; } 50% { opacity: 1; } 100% { opacity: 0.8; }
+    }
+
+    @keyframes screenShake {
+      10%, 90% { transform: translate3d(-4px, 2px, 0); }
+      20%, 80% { transform: translate3d(5px, -4px, 0); }
+      30%, 50%, 70% { transform: translate3d(-8px, 6px, 0); }
+      40%, 60% { transform: translate3d(8px, -6px, 0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- GLOBAL VFX OVERLAYS -->
+  <div class="static-noise"></div>
+  <div class="crt-overlay"></div>
+  <div class="flicker-layer"></div>
+  <div class="vignette"></div>
+  <div class="crt-curve"></div>
+  
+  <div class="volume-panel" id="volPanel">
+    <span>AUDIO SYS</span>
+    <input type="range" id="masterVolume" min="0" max="100" value="100">
+  </div>
+
+  <!-- PHASE 0: SYSTEM INITIALIZATION -->
+  <div id="phase0" class="phase active interaction-node">
+    <div class="boot-text rgb-split-text">INCOMING TRANSMISSION...<br>[ CLICK TO DECRYPT ]</div>
+    <div class="boot-subtext">AWAITING COMMANDER AUTHORIZATION</div>
+  </div>
+
+  <!-- PHASE 1: COMMAND CENTER / BEAST FIGHTER DETECTED -->
+  <div id="phase1" class="phase">
+    <div class="warning-banner rgb-split-text" id="configWarningText">SYSTEM ALERT</div>
+    
+    <div class="radar-wrapper">
+      <div class="crosshair-h"></div>
+      <div class="crosshair-v"></div>
+      <div class="radar-container">
+        <div class="radar-sweep"></div>
+        <div class="blip"></div>
+      </div>
+    </div>
+
+    <button class="launch-btn interaction-node" id="launchBtn">INITIATE LAUNCH</button>
+  </div>
+
+  <!-- PHASE 2: LAUNCH SEQUENCE VIDEO -->
+  <div id="phase2" class="phase">
+    <div class="video-optics"></div>
+    <video id="launchVideo" playsinline></video>
+    <button class="skip-btn interaction-node" id="skipBtn">SKIP LAUNCH</button>
+  </div>
+
+  <!-- PHASE 3: THE LETTER -->
+  <div id="phase3" class="phase">
+    <div class="mecha-dashboard">
+      <div class="dashboard-inner">
+        <div class="watermark-v">V</div>
+        
+        <div class="transmission-header">
+          <span>// BIG FALCON ENCRYPTED CHANNEL</span>
+          <span class="status-badge">SECURE</span>
+        </div>
+        
+        <div class="letter-container">
+          <span id="typedLetter"></span><span class="letter-cursor" id="cursor"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXTERNAL AUDIO ELEMENTS -->
+  <audio id="bgSiren" loop></audio>
+  <audio id="actionSound"></audio>
+  <audio id="letterBgm" loop></audio>
+
+  <!-- ==========================================
+       JAVASCRIPT ARCHITECTURE
+       ========================================== -->
+  <script>
+    /* --- 1. CONFIGURATION --- */
+    const SITE_CONFIG = {
+      assets: {
+        videoLaunch: "https://github.com/venti-latte/voltes-v/raw/refs/heads/main/voltes_v.mp4",
+        audioAlert: "https://github.com/venti-latte/voltes-v/raw/refs/heads/main/red_alert.mp3",
+        audioAction: "",  
+        audioBgm: ""      
+      },
+      volumes: {
+        videoLaunch: 0.1,
+        audioAlert: 0.5,
+        audioAction: 1.0,
+        audioBgm: 0.6,
+        sfxMaster: 0.4 // Master volume for our generated Synth UI sounds
+      },
+      text: {
+        emergencyText: "WARNING: BEAST FIGHTER DETECTED",
+        buttonText: "LET'S VOLT IN!",
+        letter: `DEAR DADDY,
+        
+        Happy Father's Day
+
+        Growing up, I’ve watched how you move through the world. I’ve watched you work until you’re tired just so we can have the best, and I’ve watched you lead our family with such steady strength. It’s the greatest example I could have ever asked for.
+
+        I don’t say it enough, but thank you for everything. And I don't mean just the tangible things, like the travels we’ve shared, the meals out, our comfortable house, and the freedom to pursue the things we want. Thank you for the lessons on discipline, the reminder to think before I act, and for showing me that simplicity is the ultimate form of freedom. Above all, thank you for showing us that love is something you do, not just something you say.
+
+I want to be the kind of person you can rely on, just as we’ve always relied on you. My promise to you is that I’ll be here to care for you, to support you, and to make sure you have as much peace and comfort as you’ve sacrificed to give us.
+
+We love you more than we say.
+
+        End of message.
+        - Your Wingman`
+      }
+    };
+
+    /* --- 2. DOM ELEMENTS --- */
+    const DOM = {
+      phases: {
+        p0: document.getElementById('phase0'),
+        p1: document.getElementById('phase1'),
+        p2: document.getElementById('phase2'),
+        p3: document.getElementById('phase3')
+      },
+      controls: {
+        launchBtn: document.getElementById('launchBtn'),
+        skipBtn: document.getElementById('skipBtn'),
+        masterVolume: document.getElementById('masterVolume')
+      },
+      media: {
+        video: document.getElementById('launchVideo'),
+        siren: document.getElementById('bgSiren'),
+        action: document.getElementById('actionSound'),
+        bgm: document.getElementById('letterBgm')
+      },
+      text: {
+        warning: document.getElementById('configWarningText'),
+        typedLetter: document.getElementById('typedLetter'),
+        cursor: document.getElementById('cursor')
+      }
+    };
+
+    /* --- 3. SYNTHESIZED AUDIO FX (WEB AUDIO API) --- */
+    // This generates futuristic UI sounds completely natively without external files.
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const synthCtx = new AudioContext();
+
+    function playSynthBeep(type, freq, duration, volMod = 1, frequencyRamp = false) {
+      if (synthCtx.state === 'suspended') synthCtx.resume();
+      
+      const masterMulti = (DOM.controls.masterVolume.value / 100) * SITE_CONFIG.volumes.sfxMaster;
+      if (masterMulti === 0) return;
+
+      const osc = synthCtx.createOscillator();
+      const gainNode = synthCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, synthCtx.currentTime);
+      
+      if (frequencyRamp) {
+        osc.frequency.exponentialRampToValueAtTime(freq / 2, synthCtx.currentTime + duration);
+      }
+
+      osc.connect(gainNode);
+      gainNode.connect(synthCtx.destination);
+
+      gainNode.gain.setValueAtTime(volMod * masterMulti, synthCtx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, synthCtx.currentTime + duration);
+
+      osc.start();
+      osc.stop(synthCtx.currentTime + duration);
+    }
+
+    const SFX = {
+      hover: () => playSynthBeep('sine', 800, 0.05, 0.2),
+      click: () => {
+        playSynthBeep('square', 600, 0.1, 0.3, true);
+        setTimeout(() => playSynthBeep('square', 300, 0.15, 0.3, true), 50);
+      },
+      type: () => {
+        // High-tech mechanical clicking sound for typing
+        const randomFreq = 1500 + Math.random() * 500;
+        playSynthBeep('triangle', randomFreq, 0.03, 0.1);
+      },
+      sliderMove: () => playSynthBeep('sawtooth', 400 + Math.random() * 200, 0.05, 0.1)
+    };
+
+    /* --- 4. INITIALIZATION & STATE --- */
+    function init() {
+      DOM.text.warning.innerText = SITE_CONFIG.text.emergencyText;
+      DOM.controls.launchBtn.innerText = SITE_CONFIG.text.buttonText;
+      
+      if (SITE_CONFIG.assets.audioAlert) DOM.media.siren.src = SITE_CONFIG.assets.audioAlert;
+      if (SITE_CONFIG.assets.audioAction) DOM.media.action.src = SITE_CONFIG.assets.audioAction;
+      if (SITE_CONFIG.assets.audioBgm) DOM.media.bgm.src = SITE_CONFIG.assets.audioBgm;
+      DOM.media.video.src = SITE_CONFIG.assets.videoLaunch;
+
+      applyVolumes(1.0); 
+      attachSfxListeners();
+    }
+
+    /* --- 5. TACTILE UI EVENT LISTENERS --- */
+    function attachSfxListeners() {
+      // Attach hover/click to all interactive nodes
+      const interactives = document.querySelectorAll('.interaction-node, .volume-panel input');
+      interactives.forEach(el => {
+        el.addEventListener('mouseenter', SFX.hover);
+        el.addEventListener('mousedown', () => {
+          if(el.id !== 'masterVolume') SFX.click();
+        });
+      });
+
+      // Special tactile feedback for slider
+      DOM.controls.masterVolume.addEventListener('input', SFX.sliderMove);
+    }
+
+    /* --- 6. VOLUME MANAGEMENT --- */
+    function applyVolumes(masterMultiplier) {
+      DOM.media.siren.volume = SITE_CONFIG.volumes.audioAlert * masterMultiplier;
+      DOM.media.action.volume = SITE_CONFIG.volumes.audioAction * masterMultiplier;
+      DOM.media.bgm.volume = SITE_CONFIG.volumes.audioBgm * masterMultiplier;
+      DOM.media.video.volume = SITE_CONFIG.volumes.videoLaunch * masterMultiplier;
+    }
+
+    DOM.controls.masterVolume.addEventListener('input', (e) => {
+      const multiplier = e.target.value / 100;
+      applyVolumes(multiplier);
+    });
+
+    /* --- 7. PHASE TRANSITIONS --- */
+    
+    DOM.phases.p0.addEventListener('click', () => {
+      if (synthCtx.state === 'suspended') synthCtx.resume();
+      DOM.phases.p0.classList.remove('active');
+      DOM.phases.p1.classList.add('active');
+      
+      if(DOM.media.siren.src) {
+        DOM.media.siren.play().catch(e => console.log("Audio play failed:", e));
+      }
+    });
+
+    DOM.controls.launchBtn.addEventListener('click', () => {
+      document.body.classList.add('shake');
+      
+      setTimeout(() => {
+        document.body.classList.remove('shake');
+        DOM.media.siren.pause();
+        if(DOM.media.action.src) DOM.media.action.play();
+
+        DOM.phases.p1.classList.remove('active');
+        DOM.phases.p2.classList.add('active');
+        
+        DOM.media.video.play().catch(err => {
+          console.log("Video error:", err);
+          transitionToLetter();
+        });
+      }, 500); 
+    });
+
+    DOM.media.video.addEventListener('ended', transitionToLetter);
+
+    DOM.controls.skipBtn.addEventListener('click', () => {
+      DOM.media.video.pause();
+      transitionToLetter();
+    });
+
+    function transitionToLetter() {
+      DOM.phases.p2.classList.remove('active');
+      DOM.phases.p3.classList.add('active');
+
+      if(DOM.media.bgm.src) DOM.media.bgm.play();
+      startTypewriter(SITE_CONFIG.text.letter, 45);
+    }
+
+    /* --- 8. TYPEWRITER UTILITY WITH SFX --- */
+    function startTypewriter(text, speed) {
+      let index = 0;
+      function type() {
+        if (index < text.length) {
+          const char = text.charAt(index);
+          DOM.text.typedLetter.textContent += char;
+          
+          // Only play typing sound on actual characters, skip spaces/newlines for rhythm
+          if (char.trim() !== '') {
+            SFX.type();
+          }
+
+          index++;
+          // Randomize typing speed slightly for organic feel
+          const variance = Math.random() * 20 - 10; 
+          setTimeout(type, speed + variance);
+        } else {
+          DOM.text.cursor.style.display = 'none';
+        }
+      }
+      type();
+    }
+
+    // Boot App
+    init();
+  </script>
+</body>
+</html>
